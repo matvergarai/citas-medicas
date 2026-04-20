@@ -1,17 +1,60 @@
 package com.duoc.citasmedicas.entity; // Paquete donde vive el modelo de dominio (entidad Paciente)
 
-public class Paciente { // Clase que representa a un paciente en la aplicación (POJO / bean)
+import jakarta.persistence.Column; // Mapea un atributo Java a una columna específica de la tabla
+import jakarta.persistence.Entity; // Marca la clase como entidad JPA (se persiste en base de datos)
+import jakarta.persistence.GeneratedValue; // Indica que el valor de la clave primaria se genera automáticamente
+import jakarta.persistence.GenerationType; // Estrategia de generación (en Oracle usamos SEQUENCE)
+import jakarta.persistence.Id; // Señala el atributo que actúa como clave primaria (PK)
+import jakarta.persistence.SequenceGenerator; // Define el nombre de la secuencia Oracle que genera los IDs
+import jakarta.persistence.Table; // Permite personalizar el nombre de la tabla en la base de datos
+import jakarta.validation.constraints.Email; // Valida que la cadena tenga formato de correo electrónico
+import jakarta.validation.constraints.NotBlank; // Valida que el campo no sea nulo, vacío ni solo espacios
+import jakarta.validation.constraints.Pattern; // Valida que el campo cumpla una expresión regular
+import jakarta.validation.constraints.Size; // Valida el largo mínimo/máximo de una cadena
 
+@Entity // Indica a Hibernate/JPA que esta clase se mapea a una tabla y se persiste en Oracle
+@Table(name = "PACIENTE") // Nombre explícito de la tabla: PACIENTE (schema CITAS_APP)
+public class Paciente { // Clase que representa a un paciente en la aplicación (POJO mapeado a BD)
+
+    @Id // Este atributo es la clave primaria de la tabla PACIENTE
+    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "paciente_seq") // Oracle genera el ID desde una secuencia
+    @SequenceGenerator(name = "paciente_seq", sequenceName = "PACIENTE_SEQ", allocationSize = 1) // Declara el nombre de la secuencia Oracle y su paso
+    @Column(name = "ID") // Mapea a la columna ID de la tabla
     private Long id; // Identificador único del paciente (clave primaria en persistencia)
+
+    @NotBlank(message = "El nombre es obligatorio") // No permite nulo, vacío ni solo espacios
+    @Size(min = 2, max = 50, message = "El nombre debe tener entre 2 y 50 caracteres") // Largo permitido
+    @Column(name = "NOMBRE", nullable = false, length = 50) // Columna NOMBRE: no nula, máximo 50 caracteres
     private String nombre; // Nombre de pila del paciente
+
+    @NotBlank(message = "El apellido es obligatorio") // No permite nulo, vacío ni solo espacios
+    @Size(min = 2, max = 50, message = "El apellido debe tener entre 2 y 50 caracteres") // Largo permitido
+    @Column(name = "APELLIDO", nullable = false, length = 50) // Columna APELLIDO: no nula, máximo 50 caracteres
     private String apellido; // Apellido del paciente
-    private String rut; // RUT chileno del paciente (ej: "12.345.678-9"), identificador nacional único
+
+    @NotBlank(message = "El RUT es obligatorio") // No permite nulo, vacío ni solo espacios
+    @Pattern(regexp = "^\\d{1,2}(\\.?\\d{3}){2}-[\\dkK]$", message = "El RUT debe tener formato XXXXXXXX-X o XX.XXX.XXX-X") // Acepta RUT chileno con o sin puntos (ej: 15123456-7 o 15.123.456-7)
+    @Column(name = "RUT", nullable = false, unique = true, length = 15) // Columna RUT: no nula, única en la tabla
+    private String rut; // RUT chileno del paciente (ej: "15123456-7" o "15.123.456-7"), identificador nacional único
+
+    @Pattern(regexp = "^\\+?\\d[\\d\\s]{7,19}$", message = "El teléfono debe contener solo números y espacios (8 a 20 dígitos)") // Valida formato de teléfono
+    @Column(name = "TELEFONO", length = 25) // Columna TELEFONO: máximo 25 caracteres
     private String telefono; // Número de teléfono de contacto del paciente
+
+    @Email(message = "El email debe tener un formato válido") // Valida que el texto sea un email
+    @Size(max = 100, message = "El email no puede superar 100 caracteres") // Largo máximo permitido
+    @Column(name = "EMAIL", length = 100) // Columna EMAIL: máximo 100 caracteres
     private String email; // Correo electrónico del paciente
+
+    @Pattern(regexp = "\\d{4}-\\d{2}-\\d{2}", message = "La fecha de nacimiento debe tener formato yyyy-MM-dd") // Valida formato ISO
+    @Column(name = "FECHA_NACIMIENTO", length = 10) // Columna FECHA_NACIMIENTO: 10 caracteres (yyyy-MM-dd)
     private String fechaNacimiento; // Fecha de nacimiento en formato String (ej: "1985-03-15")
+
+    @Size(max = 150, message = "La dirección no puede superar 150 caracteres") // Largo máximo permitido
+    @Column(name = "DIRECCION", length = 150) // Columna DIRECCION: máximo 150 caracteres
     private String direccion; // Dirección de domicilio del paciente
 
-    public Paciente() { // Constructor sin argumentos (requerido por frameworks como JPA/Jackson)
+    public Paciente() { // Constructor sin argumentos (requerido por JPA y Jackson)
     }
 
     public Paciente(Long id, String nombre, String apellido, String rut, // Constructor con todos los campos

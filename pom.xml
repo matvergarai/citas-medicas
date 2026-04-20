@@ -20,9 +20,10 @@
     <name>citas-medicas</name> <!-- Nombre legible del proyecto -->
     <description>Microservicio de gestión de citas médicas - Duoc UC</description> <!-- Descripción del propósito del microservicio -->
 
-    <!-- Propiedades globales del build (versión del lenguaje Java) -->
+    <!-- Propiedades globales del build (versión del lenguaje Java y versión del driver Oracle) -->
     <properties>
         <java.version>17</java.version> <!-- Compila y ejecuta con Java 17 (LTS) -->
+        <oracle.jdbc.version>23.3.0.23.09</oracle.jdbc.version> <!-- Versión del driver Oracle JDBC compatible con Autonomous Database -->
     </properties>
 
     <!-- Librerías necesarias en tiempo de compilación y ejecución -->
@@ -33,11 +34,51 @@
             <artifactId>spring-boot-starter-web</artifactId> <!-- Starter que incluye Spring MVC, Tomcat y Jackson -->
         </dependency>
 
+        <!-- JPA/Hibernate: mapeo objeto-relacional (ORM) para persistir entidades en Oracle -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId> <!-- Grupo de Spring Boot -->
+            <artifactId>spring-boot-starter-data-jpa</artifactId> <!-- Incluye Hibernate y Spring Data JPA (JpaRepository) -->
+        </dependency>
+
+        <!-- Validación: Bean Validation (Hibernate Validator) para validar datos de entrada en la API con @NotNull, @Size, @Pattern, @Email, etc. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId> <!-- Grupo de Spring Boot -->
+            <artifactId>spring-boot-starter-validation</artifactId> <!-- Starter de validación para DTOs y entidades -->
+        </dependency>
+
+        <!-- Seguridad: autenticación HTTP Basic, autorización por roles y configuración CORS -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId> <!-- Grupo de Spring Boot -->
+            <artifactId>spring-boot-starter-security</artifactId> <!-- Starter de Spring Security para proteger los endpoints REST -->
+        </dependency>
+
+        <!-- Driver Oracle JDBC: conexión a Oracle Autonomous Database desde Java 17 -->
+        <dependency>
+            <groupId>com.oracle.database.jdbc</groupId> <!-- Grupo oficial de Oracle en Maven Central -->
+            <artifactId>ojdbc11</artifactId> <!-- Driver JDBC para Java 11+ (compatible con Java 17) -->
+            <version>${oracle.jdbc.version}</version> <!-- Versión centralizada en la propiedad definida arriba -->
+        </dependency>
+
+        <!-- Librerías PKI de Oracle: soporte para Wallet mTLS de Autonomous Database -->
+        <!-- Desde ojdbc 21c+, oraclepki.jar ya incluye osdt_core y osdt_cert, por eso NO se agregan por separado -->
+        <dependency>
+            <groupId>com.oracle.database.security</groupId> <!-- Grupo de librerías de seguridad de Oracle -->
+            <artifactId>oraclepki</artifactId> <!-- Implementación PKI propia de Oracle para leer cwallet.sso / ewallet.p12 -->
+            <version>${oracle.jdbc.version}</version> <!-- Se alinea con la versión del driver -->
+        </dependency>
+
         <!-- JUnit 5, Mockito, Spring Test: solo se usa al compilar/ejecutar tests -->
         <dependency>
             <groupId>org.springframework.boot</groupId> <!-- Grupo de Spring Boot -->
             <artifactId>spring-boot-starter-test</artifactId> <!-- Starter de testing con JUnit 5 y Mockito -->
             <scope>test</scope> <!-- Solo disponible en la fase de test, no se empaqueta en el JAR final -->
+        </dependency>
+
+        <!-- Seguridad: utilidades de testing para Spring Security (por si más adelante se agregan tests de auth) -->
+        <dependency>
+            <groupId>org.springframework.security</groupId> <!-- Grupo de Spring Security -->
+            <artifactId>spring-security-test</artifactId> <!-- Soporte de @WithMockUser y utilidades para pruebas de seguridad -->
+            <scope>test</scope> <!-- Solo disponible en la fase de test -->
         </dependency>
     </dependencies>
 
