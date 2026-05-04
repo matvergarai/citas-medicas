@@ -1,17 +1,15 @@
-package com.duoc.citasmedicas.repository; // Paquete de la capa de acceso a datos (repositorio de pacientes)
+package com.duoc.citasmedicas.repository;
 
-import com.duoc.citasmedicas.entity.Paciente; // Entidad JPA que se persiste/consulta
-import org.springframework.data.jpa.repository.JpaRepository; // Interfaz base de Spring Data JPA con CRUD y paginación
-import org.springframework.stereotype.Repository; // Registra la clase como componente de persistencia en el contexto Spring
+import com.duoc.citasmedicas.entity.Paciente;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
 
-import java.util.Optional; // Contenedor que puede tener o no un Paciente (evita null en findByRut)
+import java.util.Optional;
 
-@Repository // Spring crea una instancia única del repositorio y la inyecta donde se necesite
-public interface PacienteRepository extends JpaRepository<Paciente, Long> { // JpaRepository provee findAll, findById, save, delete, etc.
+@Repository
+public interface PacienteRepository extends JpaRepository<Paciente, Long> {
 
-    // Derivación de consulta: Spring genera el SQL automáticamente a partir del nombre del método
-    Optional<Paciente> findByRut(String rut); // Busca un paciente por su RUT chileno único (ej: "12.345.678-9")
+    Optional<Paciente> findByRut(String rut);                      // Búsqueda por RUT (clave única de negocio)
 
-    // Derivación de consulta: verifica existencia sin traer la entidad completa (más eficiente)
-    boolean existsByRut(String rut); // Retorna true si ya existe un paciente con ese RUT (útil para validar duplicados)
+    boolean existsByRut(String rut);                               // Verificación de duplicados sin traer la entidad
 }

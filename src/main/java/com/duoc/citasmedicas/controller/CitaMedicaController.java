@@ -1,102 +1,140 @@
-package com.duoc.citasmedicas.controller; // Paquete de controladores REST (capa de presentación / API HTTP)
+package com.duoc.citasmedicas.controller;
 
-import com.duoc.citasmedicas.entity.CitaMedica; // Entidad que representa una cita médica
-import com.duoc.citasmedicas.service.CitaMedicaService; // Capa de servicio con la lógica de negocio de citas
-import jakarta.validation.Valid; // Activa la validación automática del cuerpo de la petición según las anotaciones de la entidad
-import org.slf4j.Logger; // Interfaz estándar de logging
-import org.slf4j.LoggerFactory; // Fábrica para obtener un Logger vinculado a esta clase
-import org.springframework.http.HttpStatus; // Enumeración de códigos HTTP (201 CREATED, 204 NO_CONTENT, etc.)
-import org.springframework.http.ResponseEntity; // Permite devolver respuestas HTTP con cuerpo y código de estado
-import org.springframework.web.bind.annotation.DeleteMapping; // Marca métodos que atienden peticiones HTTP DELETE
-import org.springframework.web.bind.annotation.GetMapping; // Marca métodos que atienden peticiones HTTP GET
-import org.springframework.web.bind.annotation.PathVariable; // Inyecta un segmento de la URL como parámetro
-import org.springframework.web.bind.annotation.PostMapping; // Marca métodos que atienden peticiones HTTP POST
-import org.springframework.web.bind.annotation.PutMapping; // Marca métodos que atienden peticiones HTTP PUT
-import org.springframework.web.bind.annotation.RequestBody; // Deserializa el cuerpo JSON de la petición a un objeto Java
-import org.springframework.web.bind.annotation.RequestMapping; // Define el prefijo común de la ruta del controlador
-import org.springframework.web.bind.annotation.RestController; // Controlador REST: registra como bean y serializa respuestas a JSON
+import com.duoc.citasmedicas.entity.CitaMedica;
+import com.duoc.citasmedicas.service.CitaMedicaService;
+import jakarta.validation.Valid;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.hateoas.CollectionModel;
+import org.springframework.hateoas.EntityModel;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
-import java.util.List; // Tipo de colección ordenada para devolver listas
-import java.util.Map; // Tipo de diccionario devuelto por los endpoints de disponibilidad
+import java.util.List;
+import java.util.Map;
 
-@RestController // Spring registra esta clase como bean y serializa las respuestas a JSON
-@RequestMapping("/api/citas") // Todas las rutas empiezan por /api/citas
-public class CitaMedicaController { // Clase pública que expone la API HTTP de citas médicas
+import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.linkTo;
+import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.methodOn;
 
-    private static final Logger log = LoggerFactory.getLogger(CitaMedicaController.class); // Logger de la capa REST
+@RestController
+@RequestMapping("/api/citas")
+public class CitaMedicaController {
 
-    private final CitaMedicaService citaMedicaService; // Dependencia inmutable inyectada por el constructor
+    private static final Logger log = LoggerFactory.getLogger(CitaMedicaController.class);
 
-    public CitaMedicaController(CitaMedicaService citaMedicaService) { // Inyección por constructor
-        this.citaMedicaService = citaMedicaService; // Asigna el servicio al campo de instancia
+    private final CitaMedicaService citaMedicaService;
+
+    public CitaMedicaController(CitaMedicaService citaMedicaService) {
+        this.citaMedicaService = citaMedicaService;
     }
 
-    @GetMapping // GET /api/citas — todas las citas
-    public List<CitaMedica> obtenerTodas() { // Devuelve todas las citas registradas
-        log.debug("GET /api/citas"); // Log DEBUG
-        return citaMedicaService.obtenerTodas(); // Delega al servicio
+    // Envuelve la entidad en un EntityModel y le asocia los enlaces HATEOAS del recurso.
+    private EntityModel<CitaMedica> toModel(CitaMedica cita) {
+        return EntityModel.of(cita,
+                linkTo(methodOn(CitaMedicaController.class).obtenerPorId(cita.getId())).withSelfRel(),                          // self
+                linkTo(methodOn(CitaMedicaController.class).obtenerTodas()).withRel("citas"),                                   // colección
+                linkTo(methodOn(DoctorController.class).obtenerPorId(cita.getDoctorId())).withRel("doctor"),                    // recurso relacionado
+                linkTo(methodOn(PacienteController.class).obtenerPorId(cita.getPacienteId())).withRel("paciente"),              // recurso relacionado
+                linkTo(methodOn(CitaMedicaController.class).cancelarCita(cita.getId())).withRel("cancelar"),                    // PUT cambio de estado
+                linkTo(methodOn(CitaMedicaController.class).actualizar(cita.getId(), cita)).withRel("actualizar"),              // PUT
+                linkTo(methodOn(CitaMedicaController.class).eliminar(cita.getId())).withRel("eliminar"));                       // DELETE
     }
 
-    @GetMapping("/{id}") // GET /api/citas/{id} — detalle de una cita
-    public CitaMedica obtenerPorId(@PathVariable Long id) { // id viene de la URL
-        log.debug("GET /api/citas/{}", id); // Log DEBUG con el id buscado
-        return citaMedicaService.obtenerPorId(id); // 404 si no existe (lo maneja el @ControllerAdvice)
+    @GetMapping // Listado completo de citas envuelto en CollectionModel.
+    public CollectionModel<EntityModel<CitaMedica>> obtenerTodas() {
+        log.debug("GET /api/citas");
+        List<EntityModel<CitaMedica>> citas = citaMedicaService.obtenerTodas().stream()
+                .map(this::toModel)
+                .toList();
+        return CollectionModel.of(citas,
+                linkTo(methodOn(CitaMedicaController.class).obtenerTodas()).withSelfRel());
     }
 
-    @GetMapping("/doctor/{doctorId}") // GET /api/citas/doctor/{doctorId} — citas de un doctor
-    public List<CitaMedica> obtenerPorDoctorId(@PathVariable Long doctorId) { // doctorId viene de la URL
-        log.debug("GET /api/citas/doctor/{}", doctorId); // Log DEBUG
-        return citaMedicaService.obtenerPorDoctorId(doctorId); // Delega al servicio
+    @GetMapping("/{id}") // Detalle de la cita por id; 404 si no existe.
+    public EntityModel<CitaMedica> obtenerPorId(@PathVariable Long id) {
+        log.debug("GET /api/citas/{}", id);
+        return toModel(citaMedicaService.obtenerPorId(id));
     }
 
-    @GetMapping("/paciente/{pacienteId}") // GET /api/citas/paciente/{pacienteId} — citas de un paciente
-    public List<CitaMedica> obtenerPorPacienteId(@PathVariable Long pacienteId) { // pacienteId viene de la URL
-        log.debug("GET /api/citas/paciente/{}", pacienteId); // Log DEBUG
-        return citaMedicaService.obtenerPorPacienteId(pacienteId); // Delega al servicio
+    @GetMapping("/doctor/{doctorId}") // Citas asignadas a un doctor específico.
+    public CollectionModel<EntityModel<CitaMedica>> obtenerPorDoctorId(@PathVariable Long doctorId) {
+        log.debug("GET /api/citas/doctor/{}", doctorId);
+        List<EntityModel<CitaMedica>> citas = citaMedicaService.obtenerPorDoctorId(doctorId).stream()
+                .map(this::toModel)
+                .toList();
+        return CollectionModel.of(citas,
+                linkTo(methodOn(CitaMedicaController.class).obtenerPorDoctorId(doctorId)).withSelfRel(),
+                linkTo(methodOn(DoctorController.class).obtenerPorId(doctorId)).withRel("doctor"),
+                linkTo(methodOn(CitaMedicaController.class).obtenerTodas()).withRel("citas"));
     }
 
-    @GetMapping("/estado/{estado}") // GET /api/citas/estado/{estado} — filtro por estado
-    public List<CitaMedica> obtenerPorEstado(@PathVariable String estado) { // estado viene de la URL
-        log.debug("GET /api/citas/estado/{}", estado); // Log DEBUG
-        return citaMedicaService.obtenerPorEstado(estado); // Delega al servicio
+    @GetMapping("/paciente/{pacienteId}") // Citas asociadas a un paciente específico.
+    public CollectionModel<EntityModel<CitaMedica>> obtenerPorPacienteId(@PathVariable Long pacienteId) {
+        log.debug("GET /api/citas/paciente/{}", pacienteId);
+        List<EntityModel<CitaMedica>> citas = citaMedicaService.obtenerPorPacienteId(pacienteId).stream()
+                .map(this::toModel)
+                .toList();
+        return CollectionModel.of(citas,
+                linkTo(methodOn(CitaMedicaController.class).obtenerPorPacienteId(pacienteId)).withSelfRel(),
+                linkTo(methodOn(PacienteController.class).obtenerPorId(pacienteId)).withRel("paciente"),
+                linkTo(methodOn(CitaMedicaController.class).obtenerTodas()).withRel("citas"));
     }
 
-    @PostMapping // POST /api/citas — programa una nueva cita
-    public ResponseEntity<CitaMedica> programarCita(@Valid @RequestBody CitaMedica cita) { // @Valid activa validaciones de la entidad
-        log.info("POST /api/citas - programando cita para doctor={} paciente={}", // Log INFO con datos clave
+    @GetMapping("/estado/{estado}") // Filtra citas por estado (PROGRAMADA, CANCELADA, etc.).
+    public CollectionModel<EntityModel<CitaMedica>> obtenerPorEstado(@PathVariable String estado) {
+        log.debug("GET /api/citas/estado/{}", estado);
+        List<EntityModel<CitaMedica>> citas = citaMedicaService.obtenerPorEstado(estado).stream()
+                .map(this::toModel)
+                .toList();
+        return CollectionModel.of(citas,
+                linkTo(methodOn(CitaMedicaController.class).obtenerPorEstado(estado)).withSelfRel(),
+                linkTo(methodOn(CitaMedicaController.class).obtenerTodas()).withRel("citas"));
+    }
+
+    @PostMapping // Programa una nueva cita; el servicio aplica reglas de negocio.
+    public ResponseEntity<EntityModel<CitaMedica>> programarCita(@Valid @RequestBody CitaMedica cita) {
+        log.info("POST /api/citas - programando cita para doctor={} paciente={}",
                 cita.getDoctorId(), cita.getPacienteId());
-        CitaMedica nuevaCita = citaMedicaService.programarCita(cita); // Delega al servicio (aplica reglas de negocio)
-        return ResponseEntity.status(HttpStatus.CREATED).body(nuevaCita); // 201 Created + cuerpo con la cita programada
+        CitaMedica nuevaCita = citaMedicaService.programarCita(cita);
+        return ResponseEntity.status(HttpStatus.CREATED).body(toModel(nuevaCita));
     }
 
-    @PutMapping("/{id}") // PUT /api/citas/{id} — actualización completa de una cita
-    public CitaMedica actualizar(@PathVariable Long id, @Valid @RequestBody CitaMedica cita) { // id por URL, datos por cuerpo
-        log.info("PUT /api/citas/{}", id); // Log INFO de actualización
-        return citaMedicaService.actualizar(id, cita); // Delega al servicio
+    @PutMapping("/{id}") // Actualización completa de la cita.
+    public EntityModel<CitaMedica> actualizar(@PathVariable Long id, @Valid @RequestBody CitaMedica cita) {
+        log.info("PUT /api/citas/{}", id);
+        return toModel(citaMedicaService.actualizar(id, cita));
     }
 
-    @PutMapping("/{id}/cancelar") // PUT /api/citas/{id}/cancelar — cambia el estado a CANCELADA
-    public CitaMedica cancelarCita(@PathVariable Long id) { // id por URL
-        log.info("PUT /api/citas/{}/cancelar", id); // Log INFO
-        return citaMedicaService.cancelarCita(id); // Delega al servicio (valida estado previo)
+    @PutMapping("/{id}/cancelar") // Cambia el estado a CANCELADA validando estado previo.
+    public EntityModel<CitaMedica> cancelarCita(@PathVariable Long id) {
+        log.info("PUT /api/citas/{}/cancelar", id);
+        return toModel(citaMedicaService.cancelarCita(id));
     }
 
-    @DeleteMapping("/{id}") // DELETE /api/citas/{id} — elimina una cita físicamente
-    public ResponseEntity<Void> eliminar(@PathVariable Long id) { // id por URL
-        log.warn("DELETE /api/citas/{}", id); // Log WARN
-        citaMedicaService.eliminar(id); // Delega al servicio; lanza 404 si no existe
-        return ResponseEntity.noContent().build(); // 204 No Content
+    @DeleteMapping("/{id}") // Baja de la cita; responde 204.
+    public ResponseEntity<Void> eliminar(@PathVariable Long id) {
+        log.warn("DELETE /api/citas/{}", id);
+        citaMedicaService.eliminar(id);
+        return ResponseEntity.noContent().build();
     }
 
-    @GetMapping("/disponibilidad/{doctorId}") // GET /api/citas/disponibilidad/{doctorId} — resumen de disponibilidad
-    public Map<String, Object> obtenerDisponibilidad(@PathVariable Long doctorId) { // doctorId por URL
-        log.debug("GET /api/citas/disponibilidad/{}", doctorId); // Log DEBUG
-        return citaMedicaService.obtenerDisponibilidad(doctorId); // Delega al servicio (lanza 404 si no existe)
+    @GetMapping("/disponibilidad/{doctorId}") // Resumen de disponibilidad agregada del doctor.
+    public Map<String, Object> obtenerDisponibilidad(@PathVariable Long doctorId) {
+        log.debug("GET /api/citas/disponibilidad/{}", doctorId);
+        return citaMedicaService.obtenerDisponibilidad(doctorId);
     }
 
-    @GetMapping("/disponibilidad/{doctorId}/fecha/{fecha}") // GET /api/citas/disponibilidad/{doctorId}/fecha/{fecha} — horarios libres en una fecha
-    public Map<String, Object> obtenerDisponibilidadPorFecha(@PathVariable Long doctorId, @PathVariable String fecha) { // doctorId y fecha por URL
-        log.debug("GET /api/citas/disponibilidad/{}/fecha/{}", doctorId, fecha); // Log DEBUG con ambos parámetros
-        return citaMedicaService.obtenerDisponibilidadPorFecha(doctorId, fecha); // Delega al servicio
+    @GetMapping("/disponibilidad/{doctorId}/fecha/{fecha}") // Horarios libres del doctor en una fecha.
+    public Map<String, Object> obtenerDisponibilidadPorFecha(@PathVariable Long doctorId, @PathVariable String fecha) {
+        log.debug("GET /api/citas/disponibilidad/{}/fecha/{}", doctorId, fecha);
+        return citaMedicaService.obtenerDisponibilidadPorFecha(doctorId, fecha);
     }
 }

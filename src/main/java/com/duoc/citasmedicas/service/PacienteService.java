@@ -1,84 +1,84 @@
-package com.duoc.citasmedicas.service; // Capa de lógica de negocio (orquesta repositorios; aquí irían reglas más allá del CRUD simple)
+package com.duoc.citasmedicas.service;
 
-import com.duoc.citasmedicas.entity.Paciente; // Modelo de dominio que expone al controlador
-import com.duoc.citasmedicas.exception.RecursoNoEncontradoException; // Excepción propia para errores 404
-import com.duoc.citasmedicas.exception.ReglaNegocioException; // Excepción propia para errores 400 (regla de negocio)
-import com.duoc.citasmedicas.repository.PacienteRepository; // Abstracción del origen de datos (ahora JpaRepository sobre Oracle)
-import org.slf4j.Logger; // Interfaz estándar de logging en el ecosistema Spring
-import org.slf4j.LoggerFactory; // Fábrica para obtener un Logger vinculado a esta clase
-import org.springframework.stereotype.Service; // Registra el bean como componente @Service en el contenedor Spring
-import org.springframework.transaction.annotation.Transactional; // Permite envolver métodos en una transacción (rollback automático ante excepciones)
+import com.duoc.citasmedicas.entity.Paciente;
+import com.duoc.citasmedicas.exception.RecursoNoEncontradoException;
+import com.duoc.citasmedicas.exception.ReglaNegocioException;
+import com.duoc.citasmedicas.repository.PacienteRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List; // Colección devuelta al listar todos los pacientes
+import java.util.List;
 
-@Service // Spring inyecta esta clase donde se declare PacienteService en el constructor
-public class PacienteService { // Fachada de negocio usada por PacienteController
+@Service
+public class PacienteService {
 
-    private static final Logger log = LoggerFactory.getLogger(PacienteService.class); // Logger estático para registrar eventos y errores de este servicio
+    private static final Logger log = LoggerFactory.getLogger(PacienteService.class);
 
-    private final PacienteRepository pacienteRepository; // Dependencia al repositorio (inmutable)
+    private final PacienteRepository pacienteRepository;
 
-    public PacienteService(PacienteRepository pacienteRepository) { // Inyección por constructor (recomendada en Spring)
-        this.pacienteRepository = pacienteRepository; // Asigna el repositorio inyectado
+    public PacienteService(PacienteRepository pacienteRepository) {                       // Inyección por constructor
+        this.pacienteRepository = pacienteRepository;
     }
 
-    @Transactional(readOnly = true) // Operación de solo lectura: optimiza y no inicia commit innecesario
-    public List<Paciente> obtenerTodos() { // Caso de uso: listar todos los pacientes del sistema
-        log.info("Obteniendo listado completo de pacientes"); // Log INFO: operación de consulta
-        return pacienteRepository.findAll(); // Delegación al repositorio (Hibernate genera SELECT * FROM PACIENTE)
+    @Transactional(readOnly = true)
+    public List<Paciente> obtenerTodos() {
+        log.info("Obteniendo listado completo de pacientes");
+        return pacienteRepository.findAll();
     }
 
-    @Transactional(readOnly = true) // Operación de solo lectura sobre la BD
-    public Paciente obtenerPorId(Long id) { // Caso de uso: obtener detalle de un paciente por identificador
-        log.debug("Buscando paciente con id={}", id); // Log DEBUG: detalle útil solo en diagnóstico
-        return pacienteRepository.findById(id) // Intenta localizar el paciente por su PK
-                .orElseThrow(() -> new RecursoNoEncontradoException("El paciente con ID " + id + " no existe")); // Si no existe, lanza 404
+    @Transactional(readOnly = true)
+    public Paciente obtenerPorId(Long id) {
+        log.debug("Buscando paciente con id={}", id);
+        return pacienteRepository.findById(id)
+                .orElseThrow(() -> new RecursoNoEncontradoException("El paciente con ID " + id + " no existe"));
     }
 
-    @Transactional(readOnly = true) // Operación de solo lectura sobre la BD
-    public Paciente buscarPorRut(String rut) { // Caso de uso: buscar paciente por su RUT chileno
-        log.debug("Buscando paciente con rut={}", rut); // Log DEBUG con el RUT buscado
-        return pacienteRepository.findByRut(rut) // Consulta derivada por campo único RUT
-                .orElseThrow(() -> new RecursoNoEncontradoException("El paciente con RUT " + rut + " no existe")); // Si no existe, lanza 404
+    @Transactional(readOnly = true)
+    public Paciente buscarPorRut(String rut) {
+        log.debug("Buscando paciente con rut={}", rut);
+        return pacienteRepository.findByRut(rut)
+                .orElseThrow(() -> new RecursoNoEncontradoException("El paciente con RUT " + rut + " no existe"));
     }
 
-    @Transactional // Operación transaccional de escritura (commit si todo OK, rollback ante excepciones)
-    public Paciente crear(Paciente paciente) { // Caso de uso: registrar un nuevo paciente en el sistema
-        if (pacienteRepository.existsByRut(paciente.getRut())) { // Verifica unicidad del RUT antes de insertar
-            throw new ReglaNegocioException("Ya existe un paciente registrado con el RUT " + paciente.getRut()); // Regla de negocio: no duplicar RUT
+    @Transactional
+    public Paciente crear(Paciente paciente) {
+        if (pacienteRepository.existsByRut(paciente.getRut())) {                          // Unicidad del RUT
+            throw new ReglaNegocioException("Ya existe un paciente registrado con el RUT " + paciente.getRut());
         }
-        paciente.setId(null); // Asegura que el ID se genere por la secuencia Oracle
-        Paciente guardado = pacienteRepository.save(paciente); // Persiste el paciente; Hibernate retorna la entidad con el ID asignado
-        log.info("Paciente creado con id={}, rut={}", guardado.getId(), guardado.getRut()); // Log INFO con datos del paciente creado
-        return guardado; // Retorna la entidad persistida con su ID
+        paciente.setId(null);                                                             // El id lo asigna la secuencia Oracle
+        Paciente guardado = pacienteRepository.save(paciente);
+        log.info("Paciente creado con id={}, rut={}", guardado.getId(), guardado.getRut());
+        return guardado;
     }
 
-    @Transactional // Operación transaccional de escritura (actualización completa)
-    public Paciente actualizar(Long id, Paciente datosActualizados) { // Caso de uso: modificar los datos de un paciente existente
-        Paciente existente = pacienteRepository.findById(id) // Busca el paciente actual en la BD
-                .orElseThrow(() -> new RecursoNoEncontradoException("El paciente con ID " + id + " no existe")); // Si no existe, lanza 404
-        if (!existente.getRut().equals(datosActualizados.getRut()) // Si cambió el RUT
-                && pacienteRepository.existsByRut(datosActualizados.getRut())) { // Y el nuevo RUT ya está usado por otro paciente
-            throw new ReglaNegocioException("Ya existe otro paciente con el RUT " + datosActualizados.getRut()); // Regla de negocio: no duplicar RUT
+    @Transactional
+    public Paciente actualizar(Long id, Paciente datosActualizados) {
+        Paciente existente = pacienteRepository.findById(id)
+                .orElseThrow(() -> new RecursoNoEncontradoException("El paciente con ID " + id + " no existe"));
+        if (!existente.getRut().equals(datosActualizados.getRut())                        // Cambia el RUT y el nuevo ya está en uso
+                && pacienteRepository.existsByRut(datosActualizados.getRut())) {
+            throw new ReglaNegocioException("Ya existe otro paciente con el RUT " + datosActualizados.getRut());
         }
-        existente.setNombre(datosActualizados.getNombre()); // Actualiza el nombre con el valor recibido
-        existente.setApellido(datosActualizados.getApellido()); // Actualiza el apellido
-        existente.setRut(datosActualizados.getRut()); // Actualiza el RUT
-        existente.setTelefono(datosActualizados.getTelefono()); // Actualiza el teléfono
-        existente.setEmail(datosActualizados.getEmail()); // Actualiza el email
-        existente.setFechaNacimiento(datosActualizados.getFechaNacimiento()); // Actualiza la fecha de nacimiento
-        existente.setDireccion(datosActualizados.getDireccion()); // Actualiza la dirección
-        Paciente actualizado = pacienteRepository.save(existente); // Hibernate genera un UPDATE sobre la fila existente
-        log.info("Paciente actualizado id={}", actualizado.getId()); // Log INFO del resultado de la operación
-        return actualizado; // Retorna la entidad ya actualizada
+        existente.setNombre(datosActualizados.getNombre());
+        existente.setApellido(datosActualizados.getApellido());
+        existente.setRut(datosActualizados.getRut());
+        existente.setTelefono(datosActualizados.getTelefono());
+        existente.setEmail(datosActualizados.getEmail());
+        existente.setFechaNacimiento(datosActualizados.getFechaNacimiento());
+        existente.setDireccion(datosActualizados.getDireccion());
+        Paciente actualizado = pacienteRepository.save(existente);
+        log.info("Paciente actualizado id={}", actualizado.getId());
+        return actualizado;
     }
 
-    @Transactional // Operación transaccional de escritura (eliminación)
-    public void eliminar(Long id) { // Caso de uso: dar de baja un paciente del sistema
-        if (!pacienteRepository.existsById(id)) { // Verifica que exista antes de intentar eliminar
-            throw new RecursoNoEncontradoException("El paciente con ID " + id + " no existe"); // Si no existe, lanza 404
+    @Transactional
+    public void eliminar(Long id) {
+        if (!pacienteRepository.existsById(id)) {
+            throw new RecursoNoEncontradoException("El paciente con ID " + id + " no existe");
         }
-        pacienteRepository.deleteById(id); // Hibernate genera el DELETE sobre la tabla PACIENTE
-        log.warn("Paciente eliminado id={}", id); // Log WARN: las eliminaciones merecen una marca más visible en los logs
+        pacienteRepository.deleteById(id);
+        log.warn("Paciente eliminado id={}", id);                                         // WARN para destacar bajas en los logs
     }
 }

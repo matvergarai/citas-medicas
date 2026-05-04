@@ -1,12 +1,12 @@
-package com.duoc.citasmedicas.exception; // Paquete donde viven las excepciones personalizadas del dominio
+package com.duoc.citasmedicas.exception;
 
 /**
- * Excepción lanzada cuando se viola una regla de negocio (por ejemplo: doctor no disponible, cita ya cancelada,
- * horario ocupado, etc.). El @ControllerAdvice la convierte en una respuesta HTTP 400 Bad Request con cuerpo JSON.
+ * Violación de una regla de negocio (doctor no disponible, cita cancelada, horario ocupado, etc.).
+ * Mapeada a HTTP 400 por el {@link GlobalExceptionHandler}.
  */
-public class ReglaNegocioException extends RuntimeException { // RuntimeException: no obliga a declararla con throws
+public class ReglaNegocioException extends RuntimeException {
 
-    public ReglaNegocioException(String mensaje) { // Constructor que recibe el mensaje descriptivo del error de negocio
-        super(mensaje); // Delega el mensaje al constructor de RuntimeException (se expone con getMessage())
+    public ReglaNegocioException(String mensaje) {
+        super(mensaje);
     }
 }

@@ -1,70 +1,89 @@
-package com.duoc.citasmedicas.controller; // Declara que esta clase pertenece al paquete de controladores REST
+package com.duoc.citasmedicas.controller;
 
-import com.duoc.citasmedicas.entity.Paciente; // Importa la entidad que representa un paciente
-import com.duoc.citasmedicas.service.PacienteService; // Importa la capa de servicio con la lógica de negocio de pacientes
-import jakarta.validation.Valid; // Activa la validación automática del cuerpo de la petición según las anotaciones de la entidad
-import org.slf4j.Logger; // Interfaz estándar de logging
-import org.slf4j.LoggerFactory; // Fábrica para obtener un Logger vinculado a esta clase
-import org.springframework.http.HttpStatus; // Enumeración de códigos HTTP
-import org.springframework.http.ResponseEntity; // Permite devolver respuestas HTTP con cuerpo y código de estado
-import org.springframework.web.bind.annotation.DeleteMapping; // Marca métodos que atienden peticiones HTTP DELETE
-import org.springframework.web.bind.annotation.GetMapping; // Marca métodos que atienden peticiones HTTP GET
-import org.springframework.web.bind.annotation.PathVariable; // Inyecta un segmento de la URL como parámetro
-import org.springframework.web.bind.annotation.PostMapping; // Marca métodos que atienden peticiones HTTP POST
-import org.springframework.web.bind.annotation.PutMapping; // Marca métodos que atienden peticiones HTTP PUT
-import org.springframework.web.bind.annotation.RequestBody; // Deserializa el cuerpo JSON de la petición a un objeto Java
-import org.springframework.web.bind.annotation.RequestMapping; // Define el prefijo común de la ruta del controlador
-import org.springframework.web.bind.annotation.RestController; // Indica que es un controlador REST (JSON por defecto)
+import com.duoc.citasmedicas.entity.Paciente;
+import com.duoc.citasmedicas.service.PacienteService;
+import jakarta.validation.Valid;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.hateoas.CollectionModel;
+import org.springframework.hateoas.EntityModel;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
-import java.util.List; // Tipo de colección ordenada para devolver listas
+import java.util.List;
 
-@RestController // Spring registra esta clase como bean y serializa las respuestas a JSON
-@RequestMapping("/api/pacientes") // Todas las rutas de este controlador empiezan por /api/pacientes
-public class PacienteController { // Clase pública que expone la API HTTP de pacientes
+import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.linkTo;
+import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.methodOn;
 
-    private static final Logger log = LoggerFactory.getLogger(PacienteController.class); // Logger de la capa REST
+@RestController
+@RequestMapping("/api/pacientes")
+public class PacienteController {
 
-    private final PacienteService pacienteService; // Dependencia inmutable inyectada por el constructor
+    private static final Logger log = LoggerFactory.getLogger(PacienteController.class);
 
-    public PacienteController(PacienteService pacienteService) { // Constructor para inyección de dependencias
-        this.pacienteService = pacienteService; // Asigna el servicio al campo de instancia
+    private final PacienteService pacienteService;
+
+    public PacienteController(PacienteService pacienteService) {
+        this.pacienteService = pacienteService;
     }
 
-    @GetMapping // GET /api/pacientes — sin path adicional
-    public List<Paciente> obtenerTodos() { // Devuelve todos los pacientes del sistema
-        log.debug("GET /api/pacientes"); // Log DEBUG
-        return pacienteService.obtenerTodos(); // Delega la consulta al servicio/repositorio
+    // Envuelve la entidad en un EntityModel y le asocia los enlaces HATEOAS del recurso.
+    private EntityModel<Paciente> toModel(Paciente paciente) {
+        return EntityModel.of(paciente,
+                linkTo(methodOn(PacienteController.class).obtenerPorId(paciente.getId())).withSelfRel(),                  // self
+                linkTo(methodOn(PacienteController.class).obtenerTodos()).withRel("pacientes"),                            // colección
+                linkTo(methodOn(PacienteController.class).actualizar(paciente.getId(), paciente)).withRel("actualizar"),   // PUT
+                linkTo(methodOn(PacienteController.class).eliminar(paciente.getId())).withRel("eliminar"),                 // DELETE
+                linkTo(methodOn(CitaMedicaController.class).obtenerPorPacienteId(paciente.getId())).withRel("citas"));     // recurso relacionado
     }
 
-    @GetMapping("/{id}") // GET /api/pacientes/{id} — el id viene en la URL
-    public Paciente obtenerPorId(@PathVariable Long id) { // id se toma del segmento {id}
-        log.debug("GET /api/pacientes/{}", id); // Log DEBUG con el ID recibido
-        return pacienteService.obtenerPorId(id); // El servicio lanza 404 si no existe
+    @GetMapping // Listado completo envuelto en CollectionModel para incluir self.
+    public CollectionModel<EntityModel<Paciente>> obtenerTodos() {
+        log.debug("GET /api/pacientes");
+        List<EntityModel<Paciente>> pacientes = pacienteService.obtenerTodos().stream()
+                .map(this::toModel)
+                .toList();
+        return CollectionModel.of(pacientes,
+                linkTo(methodOn(PacienteController.class).obtenerTodos()).withSelfRel());
     }
 
-    @GetMapping("/rut/{rut}") // GET /api/pacientes/rut/{rut} — busca paciente por RUT chileno
-    public Paciente buscarPorRut(@PathVariable String rut) { // rut se toma del segmento {rut}
-        log.debug("GET /api/pacientes/rut/{}", rut); // Log DEBUG con el RUT recibido
-        return pacienteService.buscarPorRut(rut); // El servicio lanza 404 si no existe
+    @GetMapping("/{id}") // Detalle por id; el servicio lanza 404 si no existe.
+    public EntityModel<Paciente> obtenerPorId(@PathVariable Long id) {
+        log.debug("GET /api/pacientes/{}", id);
+        return toModel(pacienteService.obtenerPorId(id));
     }
 
-    @PostMapping // POST /api/pacientes — registra un nuevo paciente
-    public ResponseEntity<Paciente> crear(@Valid @RequestBody Paciente paciente) { // @Valid activa validaciones; @RequestBody deserializa
-        log.info("POST /api/pacientes - creando paciente rut={}", paciente.getRut()); // Log INFO de creación
-        Paciente creado = pacienteService.crear(paciente); // Delega al servicio (persistencia + validación de RUT único)
-        return ResponseEntity.status(HttpStatus.CREATED).body(creado); // "201" Created + cuerpo del paciente creado
+    @GetMapping("/rut/{rut}") // Búsqueda por RUT (campo único de negocio).
+    public EntityModel<Paciente> buscarPorRut(@PathVariable String rut) {
+        log.debug("GET /api/pacientes/rut/{}", rut);
+        return toModel(pacienteService.buscarPorRut(rut));
     }
 
-    @PutMapping("/{id}") // PUT /api/pacientes/{id} — actualiza todos los datos de un paciente existente
-    public Paciente actualizar(@PathVariable Long id, @Valid @RequestBody Paciente paciente) { // id por URL, datos por cuerpo JSON
-        log.info("PUT /api/pacientes/{}", id); // Log INFO de actualización
-        return pacienteService.actualizar(id, paciente); // Delega al servicio
+    @PostMapping // Alta del paciente; @Valid dispara las validaciones de la entidad.
+    public ResponseEntity<EntityModel<Paciente>> crear(@Valid @RequestBody Paciente paciente) {
+        log.info("POST /api/pacientes - creando paciente rut={}", paciente.getRut());
+        Paciente creado = pacienteService.crear(paciente);
+        return ResponseEntity.status(HttpStatus.CREATED).body(toModel(creado));
     }
 
-    @DeleteMapping("/{id}") // DELETE /api/pacientes/{id} — elimina un paciente por id
-    public ResponseEntity<Void> eliminar(@PathVariable Long id) { // id por URL
-        log.warn("DELETE /api/pacientes/{}", id); // Log WARN
-        pacienteService.eliminar(id); // Delega al servicio; lanza "404" si no existe
-        return ResponseEntity.noContent().build(); // "204" No Content: eliminación exitosa
+    @PutMapping("/{id}") // Actualización completa del paciente.
+    public EntityModel<Paciente> actualizar(@PathVariable Long id, @Valid @RequestBody Paciente paciente) {
+        log.info("PUT /api/pacientes/{}", id);
+        return toModel(pacienteService.actualizar(id, paciente));
+    }
+
+    @DeleteMapping("/{id}") // Baja del paciente; responde 204 sin cuerpo.
+    public ResponseEntity<Void> eliminar(@PathVariable Long id) {
+        log.warn("DELETE /api/pacientes/{}", id);
+        pacienteService.eliminar(id);
+        return ResponseEntity.noContent().build();
     }
 }

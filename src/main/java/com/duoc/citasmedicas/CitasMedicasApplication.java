@@ -1,12 +1,12 @@
-package com.duoc.citasmedicas; // Paquete raíz del microservicio de citas médicas
+package com.duoc.citasmedicas;
 
-import org.springframework.boot.SpringApplication; // Punto de entrada para arrancar una app Spring Boot
-import org.springframework.boot.autoconfigure.SpringBootApplication; // Activa autoconfiguración, escaneo de componentes y configuración propia de Spring Boot
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
 
-@SpringBootApplication // Marca la clase como aplicación Spring Boot (equivale a @Configuration + @EnableAutoConfiguration + @ComponentScan)
-public class CitasMedicasApplication { // Clase principal desde la que se inicia el servidor embebido y el contexto Spring
+@SpringBootApplication // Habilita autoconfiguración, component scan y configuración Spring Boot.
+public class CitasMedicasApplication {
 
-    public static void main(String[] args) { // Método estándar de Java: arranque del programa
-        SpringApplication.run(CitasMedicasApplication.class, args); // Crea el contexto de aplicación, registra beans y levanta Tomcat en el puerto 8081
+    public static void main(String[] args) {
+        SpringApplication.run(CitasMedicasApplication.class, args); // Levanta el contexto y el servidor embebido (puerto 8081).
     }
 }
